@@ -1,0 +1,55 @@
+ForwardX11 yes
+ForwardAgent yes
+# timeout beim verbinden
+#ConnectTimeout 10
+# keepalive pakete alle 30 sek
+TCPKeepAlive yes
+ServerAliveInterval 30
+
+# zuhaus
+Host hal
+HostName bara.ath.cx
+User bara
+
+# server
+Host flatline
+HostName flatline.zebar.de
+Compression yes
+User root
+
+Host molly
+Hostname crasawa.com
+
+Host case
+HostName case.zebar.de
+User root
+Port 122
+
+Host finn
+HostName finn.zebar.de
+Port 322
+
+Host zebar.de
+User root
+Compression yes
+ForwardAgent yes
+
+Host armitage
+HostName armitage.zebar.de
+RemoteForward 2020 localhost:22
+Port 622
+Compression yes
+
+
+# Beuth hochschulrechner
+Host *.beuth-hochschule.de
+User s36321
+Compression yes
+
+Host compute
+HostName compute.beuth-hochschule.de
+User s36321
+Compression yes
+ForwardAgent yes
+
+
