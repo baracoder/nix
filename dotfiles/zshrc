@@ -117,9 +117,6 @@ fi
 
 unset -f zed
 
-# direnv hook
-eval "$(direnv hook zsh)"
-
 
 function y() {
 	local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
