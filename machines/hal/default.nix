@@ -241,7 +241,6 @@ in
     amd-debug-tools
     amdgpu_top
     audacity
-    clonehero
     discord
     ffmpeg
     gearlever
