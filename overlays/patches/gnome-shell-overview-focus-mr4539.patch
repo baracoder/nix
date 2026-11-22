@@ -1,0 +1,167 @@
+From 5cb81dba41db08d943143d0830e5d40cc56e585b Mon Sep 17 00:00:00 2001
+From: Nicholas Allam <njallam@outlook.com>
+Date: Fri, 25 Sep 2026 08:29:39 +0100
+Subject: [PATCH 1/3] overview: Grab input before the startup animation
+
+Grabbing late worked around an X server race in
+954131c1c ("overview: Sync grabs after running startup animation"),
+and the X11 backend is gone.
+
+`_syncGrab()` already hides the overview when it can't grab input, so
+the `hide()` after it isn't needed.
+
+Closes: https://gitlab.gnome.org/GNOME/gnome-shell/-/issues/9441
+Related: https://gitlab.gnome.org/GNOME/gnome-shell/-/issues/6624
+---
+ js/ui/overview.js | 11 +++--------
+ 1 file changed, 3 insertions(+), 8 deletions(-)
+
+diff --git a/js/ui/overview.js b/js/ui/overview.js
+index 57e4a38bd5..69c6d66920 100644
+--- a/js/ui/overview.js
++++ b/js/ui/overview.js
+@@ -617,23 +617,18 @@ export class Overview extends Signals.EventEmitter {
+         this._visible = true;
+         this._visibleTarget = true;
+         Main.layoutManager.showOverview();
+-        // We should call this._syncGrab() here, but moved it to happen after
+-        // the animation because of a race in the xserver where the grab
+-        // fails when requested very early during startup.
+ 
+         this._changeShownState(OverviewShownState.SHOWING);
+ 
++        if (!this._syncGrab())
++            return;
++
+         await this._overview.runStartupAnimation();
+ 
+         // Overview got hidden during startup animation
+         if (this._shownState !== OverviewShownState.SHOWING)
+             return;
+ 
+-        if (!this._syncGrab()) {
+-            this.hide();
+-            return;
+-        }
+-
+         Main.panel.style = null;
+         this._changeShownState(OverviewShownState.SHOWN);
+     }
+-- 
+GitLab
+
+
+From 657c74b76e2a3c926ddccce0f15d4d7a5e6345f1 Mon Sep 17 00:00:00 2001
+From: Nicholas Allam <njallam@outlook.com>
+Date: Thu, 15 Oct 2026 20:34:41 +0100
+Subject: [PATCH 2/3] overviewControls: Don't take focus from dialogs or while
+ hidden
+
+Only take focus while nothing else has grabbed input since the overview
+did and the overview isn't hidden or closing, so keyring and Polkit
+prompts keep their focus.
+
+Give focus straight to the page rather than through the
+`ControlsManager`, so the arrow keys work in the startup overview, where
+the `ControlsManager` kept focus itself. This is also cheaper, since
+focusing the `ControlsManager` recomputes the style of everything in the
+overview, and leaves `vfunc_key_focus_in()` unused.
+
+The overview doesn't grab input during a drag from another app. If the
+drop leaves it open, e.g. by holding Ctrl to keep the overview open
+after a click, grab input then.
+
+Related: https://gitlab.gnome.org/GNOME/gnome-shell/-/issues/4231
+Related: https://gitlab.gnome.org/GNOME/gnome-shell/-/issues/7521
+Related: https://gitlab.gnome.org/GNOME/gnome-shell/-/issues/9205
+---
+ js/ui/overview.js         | 5 +++++
+ js/ui/overviewControls.js | 9 ++-------
+ 2 files changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/js/ui/overview.js b/js/ui/overview.js
+index 69c6d66920..d1eea4b550 100644
+--- a/js/ui/overview.js
++++ b/js/ui/overview.js
+@@ -126,6 +126,10 @@ export class Overview extends Signals.EventEmitter {
+         return this.dash.iconSize;
+     }
+ 
++    get hasActiveModalGrab() {
++        return this._modal && !this._grab.revoked;
++    }
++
+     get animationInProgress() {
+         return this._animationInProgress;
+     }
+@@ -278,6 +282,7 @@ export class Overview extends Signals.EventEmitter {
+                 .activate(global.get_current_time());
+             this.hide();
+         }
++        this._syncGrab();
+         this._resetWindowSwitchTimeout();
+         this._lastHoveredWindow = null;
+         DND.removeDragMonitor(this._dragMonitor);
+diff --git a/js/ui/overviewControls.js b/js/ui/overviewControls.js
+index d7ef077a07..a2bbb7e146 100644
+--- a/js/ui/overviewControls.js
++++ b/js/ui/overviewControls.js
+@@ -486,11 +486,6 @@ class ControlsManager extends St.Widget {
+         }
+     }
+ 
+-    vfunc_key_focus_in() {
+-        super.vfunc_key_focus_in();
+-        this.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+-    }
+-
+     _getFitModeForState(state) {
+         switch (state) {
+         case ControlsState.HIDDEN:
+@@ -599,8 +594,8 @@ class ControlsManager extends St.Widget {
+         this._updateThumbnailsBox();
+         this._updateAppDisplayVisibility(params);
+ 
+-        if (params.progress === 1.0)
+-            this.grab_key_focus();
++        if (params.progress === 1.0 && Main.overview.hasActiveModalGrab)
++            this.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+     }
+ 
+     _onSearchChanged() {
+-- 
+GitLab
+
+
+From 38484c7a812377a69203dd55547c9212006109b0 Mon Sep 17 00:00:00 2001
+From: Nicholas Allam <njallam@outlook.com>
+Date: Thu, 22 Oct 2026 19:12:08 +0100
+Subject: [PATCH 3/3] appDisplay: Don't take focus from a dialog when closing a
+ folder
+
+Only move focus into a folder when closing it if nothing else has
+grabbed input since it opened, so a Polkit prompt launched from the
+folder keeps its focus.
+
+Related: https://gitlab.gnome.org/GNOME/gnome-shell/-/issues/9205
+---
+ js/ui/appDisplay.js | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/js/ui/appDisplay.js b/js/ui/appDisplay.js
+index 85f7b0846d..4c16c10d10 100644
+--- a/js/ui/appDisplay.js
++++ b/js/ui/appDisplay.js
+@@ -2636,7 +2636,8 @@ export const AppFolderDialog = GObject.registerClass({
+ 
+         this._maybeUpdateFolderName();
+         this._switchActor(this._entry, this._folderNameLabel);
+-        this.navigate_focus(this, St.DirectionType.TAB_FORWARD, false);
++        if (global.stage.get_grab_actor() === this)
++            this.navigate_focus(this, St.DirectionType.TAB_FORWARD, false);
+     }
+ 
+     _showFolderEntry() {
+-- 
+GitLab
+

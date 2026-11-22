@@ -83,6 +83,12 @@ can be sent as it is.
 - [ ] `overlays/patches/gnome-shell-gvc-null-active-profile.patch`: gvc crashes
   on a sound card with no active profile, which kills gnome-shell
   ([libgnome-volume-control](https://gitlab.gnome.org/GNOME/libgnome-volume-control))
+- [ ] `overlays/patches/gnome-shell-overview-focus-mr4539.patch`: end session
+  dialog opened from overview search loses keyboard focus to the closing
+  overview; this is the unmerged
+  [gnome-shell!4539](https://gitlab.gnome.org/GNOME/gnome-shell/-/merge_requests/4539),
+  so comment there with the Power Off repro (Super, "shutdown", Enter)
+  rather than send a new one
 - [ ] `overlays/patches/upower-battery-other-audio.patch`: headphones icon for
   devices UPower reports as `OTHER_AUDIO`
   ([upower-battery](https://extensions.gnome.org/extension/5165/upower-battery/))

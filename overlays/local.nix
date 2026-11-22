@@ -20,6 +20,10 @@ final: prev:
   # Quick settings keeps direct scanout disabled on 51.0 (gnome-shell!4470).
   # Fixed in 51.1; drop once nixpkgs ships it (NixOS/nixpkgs#584116).
   #
+  # Power Off / Restart opened from overview search loses keyboard focus: the
+  # overview grabs focus when its hide animation ends, on top of the dialog.
+  # Regression from 51.rc; drop once gnome-shell!4539 is merged and shipped.
+  #
   # libgvc reads a port's description only when the port first appears, so
   # HDMI/DP outputs (named after the connected display by our pipewire patch,
   # see modules/linux.nix) keep a stale name when the display changes.
@@ -27,6 +31,7 @@ final: prev:
     patches = (old.patches or [ ]) ++ [
       ./patches/gnome-shell-gvc-null-active-profile.patch
       ./patches/gnome-shell-gvc-port-description-update.patch
+      ./patches/gnome-shell-overview-focus-mr4539.patch
     ]
     ++ prev.lib.optionals (prev.lib.versionOlder old.version "51.1") [
       ./patches/gnome-shell-boxpointer-unredirect.patch
