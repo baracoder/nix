@@ -53,6 +53,26 @@ darwin-rebuild switch --flake .
 
 Bootstrap using the [darwin builder](https://nixos.org/manual/nixpkgs/unstable/#sec-darwin-builder)
 
+## voron2 (Raspberry Pi 4 printer host)
+
+Klipper/Moonraker/Fluidd/KlipperScreen for the Voron, see `machines/voron2`.
+The printer config itself stays in `~/src/voron24r2` (`apply.sh`/`fetch.sh`).
+Built with `nixos-raspberrypi` (vendor kernel, stable nixpkgs, own binary cache);
+building needs `boot.binfmt.emulatedSystems = [ "aarch64-linux" ]` (set on hal).
+
+Bootstrap a new SD card:
+```
+scripts/voron2-backup                 # pull config, moonraker DB, gcodes, wifi psk -> ~/voron2-backup
+scripts/voron2-flash-sd /dev/sdX      # build image, dd it, seed secrets + data
+```
+
+Update the running printer:
+```
+scripts/voron2-bump [--dry-run] [klipper moonraker ...]   # bump machines/voron2/pins.json
+nixos-rebuild switch --flake .#voron2 --target-host pi@voron2.local --sudo
+```
+OS packages follow the `nixos-raspberrypi` input (`nix flake update nixos-raspberrypi`).
+
 # Patches to upstream
 
 Local patches carried in this repo, to send upstream and drop once merged.

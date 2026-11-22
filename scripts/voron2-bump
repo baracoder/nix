@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Bump the voron2 Klipper stack pins in machines/voron2/pins.json.
+
+    scripts/voron2-bump                  # bump everything
+    scripts/voron2-bump klipper fluidd   # bump only these
+    scripts/voron2-bump --dry-run        # just show what's new
+
+GitHub entries with "branch" follow that branch's head; "release": true
+follows the latest GitHub release; "pypi" follows the latest PyPI release.
+Prints a compare link per change so the changes can be reviewed before deploying:
+
+    nixos-rebuild switch --flake .#voron2 --target-host pi@voron2.local --sudo
+
+Set GITHUB_TOKEN (or have `gh` logged in) to avoid the anonymous API rate limit.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+PINS = Path(__file__).resolve().parent.parent / "machines/voron2/pins.json"
+
+
+def run(*cmd: str) -> str:
+    return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+
+
+def github_token() -> str | None:
+    if tok := os.environ.get("GITHUB_TOKEN"):
+        return tok
+    try:
+        return run("gh", "auth", "token").strip() or None
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+TOKEN = github_token()
+
+
+def get_json(url: str):
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    if TOKEN and url.startswith("https://api.github.com/"):
+        req.add_header("Authorization", f"Bearer {TOKEN}")
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
+def branch_head(repo: str, branch: str) -> str:
+    out = run("git", "ls-remote", f"https://github.com/{repo}", f"refs/heads/{branch}")
+    if not out:
+        sys.exit(f"{repo}: branch {branch} not found")
+    return out.split()[0]
+
+
+def describe(repo: str, rev: str) -> str:
+    """`git describe --tags`-style version (what Klipper/Moonraker show in the UI)."""
+    tags = run("git", "ls-remote", "--tags", "--refs", f"https://github.com/{repo}", "refs/tags/v*")
+    names = [line.split("refs/tags/")[1] for line in tags.splitlines()]
+    # newest tag that is an ancestor of rev, by version order
+    names.sort(key=lambda t: [int(x) for x in re.findall(r"\d+", t)], reverse=True)
+    for tag in names:
+        cmp = get_json(f"https://api.github.com/repos/{repo}/compare/{tag}...{rev}")
+        if cmp["status"] in ("ahead", "identical"):
+            n = cmp["ahead_by"]
+            return tag if n == 0 else f"{tag}-{n}-g{rev[:8]}"
+    return f"unstable-{rev[:8]}"
+
+
+def prefetch_github(repo: str, rev: str) -> str:
+    return json.loads(run("nix", "flake", "prefetch", "--json", f"github:{repo}/{rev}"))["hash"]
+
+
+def prefetch_unpacked(url: str) -> str:
+    return json.loads(run("nix", "store", "prefetch-file", "--unpack", "--json", url))["hash"]
+
+
+def bump(name: str, pin: dict) -> tuple[dict, str] | None:
+    """Return (new pin, changelog link) or None if up to date."""
+    if "pypi" in pin:
+        info = get_json(f"https://pypi.org/pypi/{pin['pypi']}/json")
+        version = info["info"]["version"]
+        if version == pin["version"]:
+            return None
+        wheel = next(
+            u for u in info["releases"][version]
+            if u["packagetype"] == "bdist_wheel" and u["filename"].endswith("-py3-none-any.whl")
+        )
+        sri = run("nix", "hash", "convert", "--hash-algo", "sha256", "--to", "sri", wheel["digests"]["sha256"]).strip()
+        return {**pin, "version": version, "hash": sri}, f"https://pypi.org/project/{pin['pypi']}/{version}/"
+
+    repo = pin["github"]
+    if pin.get("release"):
+        rel = get_json(f"https://api.github.com/repos/{repo}/releases/latest")
+        version = rel["tag_name"].lstrip("v")
+        if version == pin["version"]:
+            return None
+        url = f"https://github.com/{repo}/releases/download/v{version}/fluidd.zip"
+        return (
+            {**pin, "version": version, "hash": prefetch_unpacked(url)},
+            f"https://github.com/{repo}/compare/v{pin['version']}...v{version}",
+        )
+
+    rev = branch_head(repo, pin["branch"])
+    if rev == pin["rev"]:
+        return None
+    new = {**pin, "rev": rev, "hash": prefetch_github(repo, rev)}
+    if "version" in pin:
+        new["version"] = describe(repo, rev)
+    return new, f"https://github.com/{repo}/compare/{pin['rev'][:12]}...{rev[:12]}"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("names", nargs="*", help="pins to bump (default: all)")
+    ap.add_argument("-n", "--dry-run", action="store_true", help="don't write pins.json")
+    args = ap.parse_args()
+
+    pins = json.loads(PINS.read_text())
+    unknown = set(args.names) - pins.keys()
+    if unknown:
+        sys.exit(f"unknown pins: {', '.join(sorted(unknown))} (have: {', '.join(sorted(pins))})")
+
+    changed = []
+    for name in args.names or sorted(pins):
+        pin = pins[name]
+        old = pin.get("version") or pin["rev"][:12]
+        print(f"{name:13} ", end="", flush=True)
+        res = bump(name, pin)
+        if res is None:
+            print(f"{old} (up to date)")
+            continue
+        new, link = res
+        print(f"{old} -> {new.get('version') or new['rev'][:12]}\n{'':14}{link}")
+        pins[name] = new
+        changed.append(name)
+
+    if changed and not args.dry_run:
+        PINS.write_text(json.dumps(pins, indent=2, sort_keys=True) + "\n")
+        print(f"\nUpdated {PINS}")
+    if "klipper" in changed:
+        print("Note: a Klipper bump may require reflashing the MCUs (klippy.log will say so).")
+
+
+if __name__ == "__main__":
+    main()

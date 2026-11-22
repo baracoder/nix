@@ -6,6 +6,10 @@
   inputs.aspire.url = "github:microsoft/aspire/v13.6.4";
   inputs.aspire.inputs.nixpkgs.follows = "nixpkgs";
   inputs.llm-agents.url = "github:numtide/llm-agents.nix";
+  # Raspberry Pi vendor kernel/firmware + bootloader for voron2. Deliberately
+  # NOT following our nixpkgs: it pins a stable release and its binary cache
+  # only has the vendor kernel built against that pin.
+  inputs.nixos-raspberrypi.url = "github:nvmd/nixos-raspberrypi/main";
 
   # Applying an unmerged nixpkgs PR: nixpkgs-patcher picks up every input
   # whose name starts with "nixpkgs-patch-" and applies it to nixpkgs.
@@ -92,6 +96,13 @@
             }
           ];
 
+        };
+
+        # Voron 2.4 printer host (Raspberry Pi 4). Runs on nixos-raspberrypi's
+        # nixpkgs (stable), not ours. SD image:
+        #   nix build .#nixosConfigurations.voron2.config.system.build.sdImage
+        voron2 = inputs.nixos-raspberrypi.lib.nixosSystem {
+          modules = [ ./machines/voron2 ];
         };
 
         iso-minimal = nixpkgs.lib.nixosSystem {

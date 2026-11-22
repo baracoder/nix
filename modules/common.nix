@@ -21,10 +21,13 @@
         # llm-agents.nix builds against its own pinned nixpkgs, so its packages
         # only substitute from here.
         "https://cache.numtide.com"
+        # Raspberry Pi vendor kernels for voron2 (nixos-raspberrypi input).
+        "https://nixos-raspberrypi.cachix.org"
       ];
       trusted-public-keys = [
         "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
         "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
+        "nixos-raspberrypi.cachix.org-1:4iMO9LXa8BqhU+Rpg6LQKiGa2lsNh/j2oiYLNOQ5sPI="
       ];
       auto-optimise-store = true;
 

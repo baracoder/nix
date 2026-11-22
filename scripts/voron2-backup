@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Pull everything worth keeping off the old Raspberry Pi OS install of voron2,
+# for scripts/voron2-flash-sd to put onto the new NixOS SD card.
+#
+#   scripts/voron2-backup [pi@192.168.1.199] [~/voron2-backup]
+#
+# Read-only on the printer, except for a moonraker DB backup file it asks
+# moonraker to write into ~/printer_data/backup/database/.
+set -euo pipefail
+
+host=${1:-pi@192.168.1.199}
+dest=${2:-$HOME/voron2-backup}
+ip=${host#*@}
+
+mkdir -p "$dest"/{config,gcodes,database}
+chmod 700 "$dest"
+
+echo ">> printer config"
+rsync -a --delete \
+  --exclude 'moonraker.conf' --exclude '.moonraker.conf.bkp' \
+  "$host":klipper_config/ "$dest/config/"
+
+echo ">> moonraker database (consistent copy via moonraker API)"
+curl -fsS -X POST "http://$ip:7125/server/database/backup" \
+  -H 'Content-Type: application/json' -d '{"filename":"migration.db"}' >/dev/null
+rsync -a "$host":printer_data/backup/database/migration.db "$dest/database/moonraker-sql.db"
+
+echo ">> gcode files"
+rsync -a --delete "$host":gcode_files/ "$dest/gcodes/"
+
+echo ">> wifi passphrase"
+# shellcheck disable=SC2029
+psk=$(ssh "$host" "sed -n 's/^[[:space:]]*psk=//p' /etc/wpa_supplicant/wpa_supplicant.conf" | head -1)
+psk=${psk#\"}
+psk=${psk%\"}
+[ -n "$psk" ] || { echo "could not read psk" >&2; exit 1; }
+if [[ $psk =~ ^[0-9a-fA-F]{64}$ ]]; then
+  echo "WARNING: the old Pi only stored the derived WPA2 key, not the passphrase." >&2
+  echo "         WPA3 (SAE) needs the real passphrase: edit $dest/wireless.conf" >&2
+fi
+(umask 077; printf 'psk_home=%s\n' "$psk" > "$dest/wireless.conf")
+
+du -sh "$dest"/*
+echo "Backup in $dest"

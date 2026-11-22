@@ -4,8 +4,10 @@ update: link
 	git commit -m 'Update flake inputs' ./flake.lock
 	nh clean all -K 30d --no-direnv
 
+# voron2-bump: Klipper stack pins for the printer (machines/voron2/pins.json)
 update-packages:
 	nix-update --flake nixosConfigurations.killswitch.pkgs.csharp-language-server
+	./scripts/voron2-bump
 
 switch: link
 	nh os switch .

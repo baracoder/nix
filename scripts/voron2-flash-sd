@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Build the voron2 NixOS SD image, write it to a card and seed it with the
+# wifi secret + printer data from scripts/voron2-backup.
+#
+#   scripts/voron2-flash-sd [--skip-write] /dev/sdX [~/voron2-backup]
+#
+# --skip-write: card already has the image; only grow root + seed data.
+#
+# Needs aarch64 builds on this machine (boot.binfmt.emulatedSystems on hal).
+set -euo pipefail
+
+skip_write=
+if [ "${1:-}" = --skip-write ]; then skip_write=1; shift; fi
+dev=${1:?usage: $0 [--skip-write] /dev/sdX [backup-dir]}
+backup=${2:-$HOME/voron2-backup}
+repo=$(cd "$(dirname "$0")/.." && pwd)
+
+# Not necessarily installed on the host (and sudo only sees the system PATH).
+tools=$(nix build --no-link --print-out-paths \
+  "$repo#legacyPackages.x86_64-linux.e2fsprogs.bin" \
+  "$repo#legacyPackages.x86_64-linux.parted")
+e2fsprogs=$(echo "$tools" | grep e2fsprogs)
+parted=$(echo "$tools" | grep -v -- -man | grep parted)
+partprobe() { sudo "$parted/bin/partprobe" "$@"; }
+
+[ -b "$dev" ] || { echo "$dev is not a block device" >&2; exit 1; }
+[ -f "$backup/wireless.conf" ] || { echo "missing $backup/wireless.conf (run scripts/voron2-backup)" >&2; exit 1; }
+case $dev in *[0-9]) part=${dev}p ;; *) part=$dev ;; esac
+
+for p in "$part"*; do [ "$p" = "$dev" ] || sudo umount "$p" 2>/dev/null || true; done
+
+if [ -z "$skip_write" ]; then
+  echo ">> building image"
+  nix build "$repo#nixosConfigurations.voron2.config.system.build.sdImage" \
+    --out-link "$repo/result-voron2-sd" --print-build-logs
+  img=$(echo "$repo"/result-voron2-sd/sd-image/*.img)
+
+  lsblk -o NAME,SIZE,MODEL,TRAN,MOUNTPOINTS "$dev"
+  read -r -p "Overwrite ALL data on $dev with $(basename "$img")? Type 'yes': " ok
+  [ "$ok" = yes ] || exit 1
+
+  echo ">> writing image"
+  sudo dd if="$img" of="$dev" bs=4M conv=fsync oflag=direct status=progress
+  partprobe "$dev"
+  sleep 2
+else
+  # Must look like our image: FIRMWARE + NIXOS_SD labels.
+  [ "$(lsblk -no LABEL "${part}2")" = NIXOS_SD ] || { echo "${part}2 is not NIXOS_SD" >&2; exit 1; }
+fi
+
+# Grow root now so the gcode files fit; the image's first-boot resize then
+# has nothing left to do.
+echo ">> growing root partition"
+echo ',+,' | sudo sfdisk -N2 --no-reread "$dev"
+partprobe "$dev"
+sleep 2
+sudo "$e2fsprogs/bin/e2fsck" -fy "${part}2" || [ $? -le 1 ]
+sudo "$e2fsprogs/bin/resize2fs" "${part}2"
+
+mnt=$(mktemp -d)
+trap 'sudo umount "$mnt" 2>/dev/null; rmdir "$mnt"' EXIT
+sudo mount "${part}2" "$mnt"
+
+echo ">> wifi secret"
+sudo install -d -m 711 "$mnt/var/lib/secrets"
+sudo install -m 600 "$backup/wireless.conf" "$mnt/var/lib/secrets/wireless.conf"
+
+echo ">> printer data"
+# uid/gid 1000 = pi (machines/voron2/default.nix)
+sudo install -d -m 700 -o 1000 -g 1000 "$mnt/home/pi"
+sudo install -d -m 755 -o 1000 -g 1000 "$mnt/home/pi/printer_data"
+for d in config gcodes database; do
+  [ -d "$backup/$d" ] || continue
+  sudo rsync -a --chown=1000:1000 "$backup/$d/" "$mnt/home/pi/printer_data/$d/"
+done
+
+sync
+echo "Done. Put the card in the Pi; first boot takes a minute or two."
+echo "Then: ssh-keygen -R 192.168.1.199; ssh pi@voron2.local"

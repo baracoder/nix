@@ -265,6 +265,8 @@ in
 
   programs.appimage.enable = true;
   programs.appimage.binfmt = true;
+  # Build aarch64 systems (voron2 SD image / deploys) via qemu-user.
+  boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 
   hardware.sensor.iio.enable = true;
   hardware.enableRedistributableFirmware = true;

@@ -1,0 +1,45 @@
+{
+  "cartographer": {
+    "hash": "sha256-KHslFDxF+Ko70NjEmVVhOumhqs+dXfhs6CuVuRSs9+s=",
+    "pypi": "cartographer3d_plugin",
+    "version": "1.10.1"
+  },
+  "fluidd": {
+    "github": "fluidd-core/fluidd",
+    "hash": "sha256-TkiGGJEHWf76EhUs9TPg4K1U78KWEvnt9LPCpg0trUE=",
+    "release": true,
+    "version": "1.38.0"
+  },
+  "klipper": {
+    "branch": "master",
+    "github": "Klipper3d/klipper",
+    "hash": "sha256-sSB3AAytt4lUMvbFLBOXyB5LeZSTS/1y7VBXTnG2NfM=",
+    "rev": "29d4ec2d6d840ee839333306003a400da186d41d",
+    "version": "v0.13.0-827-g29d4ec2d"
+  },
+  "led_effect": {
+    "branch": "master",
+    "github": "julianschill/klipper-led_effect",
+    "hash": "sha256-ZGYk1Qdm7GFEiS7xepjqIlo1L/AZZKEEIOWdG9UA+4I=",
+    "rev": "266f1049c7172c2fba0da4a52314dcfc0c3bb56f"
+  },
+  "moonraker": {
+    "branch": "master",
+    "github": "Arksine/moonraker",
+    "hash": "sha256-X+L/YVgKZVu4t3QyMwHZVLYhwxli45ZY/SRc0WKBQC0=",
+    "rev": "b559b9a81161f958a43c2f527b6ad96f73310d5d",
+    "version": "v0.11.0-4-gb559b9a"
+  },
+  "tmc_autotune": {
+    "branch": "main",
+    "github": "andrewmcgr/klipper_tmc_autotune",
+    "hash": "sha256-s6KzgodxVG6JEZOXpzSB/0YU/GQk+j4oOmPtlfNbPu4=",
+    "rev": "f9954b9612b3ede4223539df6707cf6e19337475"
+  },
+  "trad_rack": {
+    "branch": "main",
+    "github": "Annex-Engineering/TradRack",
+    "hash": "sha256-1y7z6PMqcBJ4eFDi8ns0284m+8ZCVpCxaQuRuqprbF4=",
+    "rev": "c38f06f4b546a40a96963ce6a20b43b3751972ee"
+  }
+}
