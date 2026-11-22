@@ -7,6 +7,7 @@ update: link
 # voron2-bump: Klipper stack pins for the printer (machines/voron2/pins.json)
 update-packages:
 	nix-update --flake nixosConfigurations.killswitch.pkgs.csharp-language-server
+	./pkgs/gnome-extension-mosaicwm/update.py
 	./scripts/voron2-bump
 
 switch: link

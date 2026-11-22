@@ -54,5 +54,6 @@ in
     weeks-start-on-monday-again
     windownavigator
     pkgs.gnome-extension-tts-baracoder
+    pkgs.gnome-extension-mosaicwm
   ];
 }
