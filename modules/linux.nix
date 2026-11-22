@@ -6,6 +6,12 @@
 }:
 
 let
+  pipewire-patched = pkgs.pipewire.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [
+      ../overlays/patches/pipewire-hdmi-port-monitor-name.patch
+    ];
+  });
+
   # A loopback sink for WirePlumber's role-based linking policy, see
   # services.pipewire below.
   roleSink =
@@ -154,6 +160,12 @@ in
   # onto these.
   services.pipewire = {
     enable = true;
+    # Patched only for the daemons (not via overlay, which would rebuild every
+    # client linking libpipewire): HDMI/DP ports are named after the connected
+    # display's ELD monitor name. The ALSA monitor runs inside WirePlumber, so
+    # it needs the same build for the SPA plugins.
+    package = pipewire-patched;
+    wireplumber.package = pkgs.wireplumber.override { pipewire = pipewire-patched; };
     wireplumber.enable = true;
     pulse.enable = true;
     jack.enable = true;
@@ -368,6 +380,28 @@ in
       "node.stream.default-media-role" = "Multimedia";
       "linking.role-based.duck-level" = 0.3;
     };
+
+    # USB audio interfaces otherwise list an extra "Digital Output (S/PDIF)".
+    # snd-usb-audio exposes a single PCM per direction, and the default ACP
+    # profile set probes both its analog and iec958 mappings against it; both
+    # open fine, so the same jack shows up twice. Upstream ships
+    # analog-only.conf for exactly this ("Some USB DACs appear to support
+    # IEC958, but don't physically have any digital outputs").
+    # Only cards without a profile set of their own: udev hwdb assigns
+    # device-specific ones (SteelSeries, NI, ...), and UCM cards ignore it.
+    wireplumber.extraConfig."90-usb-analog-only"."monitor.alsa.rules" = [
+      {
+        matches = [
+          {
+            "device.name" = "~alsa_card.*";
+            "device.bus" = "usb";
+            # JSON null: matches only when the property is absent.
+            "device.profile-set" = null;
+          }
+        ];
+        actions.update-props."device.profile-set" = "analog-only.conf";
+      }
+    ];
   };
 
   # Define a user account. Don't forget to set a password with ‘passwd’.

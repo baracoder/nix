@@ -1,0 +1,48 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] gvc: follow port description changes
+
+A port keeps its description from the moment it was first seen, so a
+renamed port (pipewire naming HDMI/DP ports after the connected
+display) shows a stale name until gnome-shell restarts. Update the
+UI device and re-announce it so menus rebuild the item.
+---
+diff --git a/subprojects/gvc/gvc-mixer-control.c b/subprojects/gvc/gvc-mixer-control.c
+index 099b8d9..0f9cbfd 100644
+--- a/subprojects/gvc/gvc-mixer-control.c
++++ b/subprojects/gvc/gvc-mixer-control.c
+@@ -2085,6 +2085,35 @@ update_ui_device_on_port_changed (GvcMixerControl   *control,
+ 
+                         gvc_mixer_ui_device_set_profiles (device, card_port->profiles);
+ 
++                        if (g_strcmp0 (card_port->human_port, new_port_info->description) != 0) {
++                                g_free (card_port->human_port);
++                                card_port->human_port = g_strdup (new_port_info->description);
++                                g_object_set (G_OBJECT (device),
++                                              "description", card_port->human_port, NULL);
++
++                                /* Menus read the description when a device is
++                                 * added, so re-add it to show the new name. */
++                                if (is_available && was_available) {
++                                        guint id = gvc_mixer_ui_device_get_id (device);
++                                        GvcMixerStream *stream;
++
++                                        g_signal_emit (G_OBJECT (control),
++                                                       is_output ? signals[OUTPUT_REMOVED] : signals[INPUT_REMOVED],
++                                                       0, id);
++                                        g_signal_emit (G_OBJECT (control),
++                                                       is_output ? signals[OUTPUT_ADDED] : signals[INPUT_ADDED],
++                                                       0, id);
++
++                                        stream = is_output ? gvc_mixer_control_get_default_sink (control)
++                                                           : gvc_mixer_control_get_default_source (control);
++                                        if (stream != NULL &&
++                                            gvc_mixer_control_lookup_device_from_stream (control, stream) == device)
++                                                g_signal_emit (G_OBJECT (control),
++                                                               is_output ? signals[ACTIVE_OUTPUT_UPDATE] : signals[ACTIVE_INPUT_UPDATE],
++                                                               0, id);
++                                }
++                        }
++
+                         if (is_available != was_available) {
+                                 g_object_set (G_OBJECT (device),
+                                               "port-available", is_available, NULL);

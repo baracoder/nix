@@ -1,0 +1,53 @@
+diff --git a/spa/plugins/alsa/acp/acp.c b/spa/plugins/alsa/acp/acp.c
+index 8f5ea18..dd912df 100644
+--- a/spa/plugins/alsa/acp/acp.c
++++ b/spa/plugins/alsa/acp/acp.c
+@@ -1112,6 +1112,24 @@ static int hdmi_eld_changed(snd_mixer_elem_t *melem, unsigned int mask)
+ 		pa_proplist_sets(p->proplist, PA_PROP_DEVICE_PRODUCT_NAME, eld.monitor_name);
+ 	}
+ 
++	/* Name the port after the connected display, so desktops that only show
++	 * the port description (GNOME) list "LG ULTRAWIDE" rather than
++	 * "HDMI / DisplayPort 3". Falls back to the static description once the
++	 * display is gone. */
++	if (eld.monitor_name[0] == '\0') {
++		if (p->eld_description) {
++			p->port.description = p->description;
++			pa_xfree(p->eld_description);
++			p->eld_description = NULL;
++			changed = true;
++		}
++	} else if (!p->eld_description || !spa_streq(p->eld_description, eld.monitor_name)) {
++		pa_xfree(p->eld_description);
++		p->eld_description = pa_xstrdup(eld.monitor_name);
++		p->port.description = p->eld_description;
++		changed = true;
++	}
++
+ 	old_iec958_codec_list = pa_proplist_gets(p->proplist, ACP_KEY_IEC958_CODECS_DETECTED);
+ 	if (eld.iec958_codecs == 0) {
+ 		changed |= old_iec958_codec_list != NULL;
+diff --git a/spa/plugins/alsa/acp/compat.c b/spa/plugins/alsa/acp/compat.c
+index 050f2ec..48622f2 100644
+--- a/spa/plugins/alsa/acp/compat.c
++++ b/spa/plugins/alsa/acp/compat.c
+@@ -155,6 +155,7 @@ void pa_device_port_free(pa_device_port *port)
+ {
+ 	pa_xfree(port->name);
+ 	pa_xfree(port->description);
++	pa_xfree(port->eld_description);
+ 	pa_xfree(port->availability_group);
+ 	pa_hashmap_free(port->profiles);
+ 	pa_proplist_free(port->proplist);
+diff --git a/spa/plugins/alsa/acp/device-port.h b/spa/plugins/alsa/acp/device-port.h
+index d0224b4..94093e9 100644
+--- a/spa/plugins/alsa/acp/device-port.h
++++ b/spa/plugins/alsa/acp/device-port.h
+@@ -67,6 +67,7 @@ struct pa_device_port {
+ 
+ 	char *name;
+ 	char *description;
++	char *eld_description;          /* description with the ELD monitor name, owned */
+ 	char *preferred_profile;
+ 	pa_device_port_type_t type;
+ 
