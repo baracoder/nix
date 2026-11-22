@@ -248,7 +248,6 @@ in
     mediathekview
     vulkan-tools
     libva-utils
-    orca-slicer
     looking-glass-client
     virtiofsd
     ptouch-print
