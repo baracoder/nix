@@ -101,7 +101,16 @@ let
   };
 
   klipperscreen = pkgs.klipperscreen;
+  # KlipperScreen needs ~3.5s (Python/GTK start) after cage takes over the
+  # display from Plymouth. Show the boot splash as a still in the meantime:
+  # cage stacks the newest window on top, so KlipperScreen simply covers it.
+  # The viewer is killed once KlipperScreen has long been up.
   klipperscreenLauncher = pkgs.writeShellScript "klipperscreen" ''
+    if [ -e /etc/voron2/splash.png ]; then
+      ${pkgs.imv}/bin/imv -f -s none -b 000000 /etc/voron2/splash.png &
+      splash=$!
+      (sleep 60; kill "$splash" 2>/dev/null) &
+    fi
     exec ${klipperscreen}/bin/KlipperScreen \
       -c ${dataDir}/config/KlipperScreen.conf \
       -l ${dataDir}/logs/KlipperScreen.log

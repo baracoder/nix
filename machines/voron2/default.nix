@@ -22,6 +22,7 @@
     # module only adds the NIXOS_SD/FIRMWARE filesystems and first-boot resize.
     sd-image
     ./klipper.nix
+    ./plymouth.nix
   ];
 
   system.stateVersion = "26.05";
