@@ -23,6 +23,7 @@
     sd-image
     ./klipper.nix
     ./plymouth.nix
+    ./tools.nix
   ];
 
   system.stateVersion = "26.05";
