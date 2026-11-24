@@ -66,10 +66,16 @@
     enable = true;
     # Not in git. Written onto the SD card by scripts/voron2-flash-sd:
     #   psk_home=<passphrase>
-    # Must be the real passphrase: the router does WPA2/WPA3 and wpa_supplicant
-    # prefers SAE, which can't use a 64-hex derived PSK.
     secretsFile = "/var/lib/secrets/wireless.conf";
-    networks."WLAN-Kabel".pskRaw = "ext:psk_home";
+    networks."WLAN-Kabel" = {
+      pskRaw = "ext:psk_home";
+      # WPA2 only. The router also offers WPA3 (SAE), which wpa_supplicant
+      # prefers, but on the Pi's CYW43455 SAE goes through the firmware's
+      # external-auth path and intermittently fails at boot ("brcmf_cyw_mgmt_tx:
+      # TX Auth frame operation is timedout"), with retries failing the same
+      # way. WPA2-PSK is what Raspberry Pi OS used reliably for years.
+      authProtocols = [ "WPA-PSK" ];
+    };
     extraConfig = "country=DE";
   };
   # wpa_supplicant runs as its own (dynamically numbered) user, so the flash
