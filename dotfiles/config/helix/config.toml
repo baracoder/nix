@@ -1,0 +1,37 @@
+[editor]
+bufferline = "multiple"
+end-of-line-diagnostics = "hint"
+clipboard-provider = "wayland"
+trim-trailing-whitespace = true
+rainbow-brackets = true
+cursorline = true
+
+[editor.auto-save]
+focus-lost = true
+
+[editor.indent-guides]
+render = true
+
+[editor.inline-diagnostics]
+cursor-line = "error"
+other-lines = "error"
+
+[editor.lsp]
+display-inlay-hints = true
+display-progress-messages = true
+
+[keys.normal]
+# Move lines up / down
+C-j = ["extend_to_line_bounds", "delete_selection", "paste_after"]
+C-k = ["extend_to_line_bounds", "delete_selection", "move_line_up", "paste_before"]
+
+# Word under cursor search
+"*" = [ "move_prev_word_start", "move_next_word_end", "search_selection_detect_word_boundaries" ]
+"@" = [ "move_prev_word_start", "move_next_word_end", "search_selection_detect_word_boundaries", "global_search" ]
+
+# Start tools
+C-g = [":new", ":insert-output lazygit", ":buffer-close!", ":redraw"]
+
+
+[editor.soft-wrap]
+enable = true

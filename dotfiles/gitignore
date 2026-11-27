@@ -1,0 +1,15 @@
+*.swp
+/.idea/*
+tags
+/local*
+/gitstats/*
+.#*
+/venv
+.idea/
+google.json
+/build-dir
+/.flatpak-builder
+.ionide
+*secret*
+settings.local.json
+

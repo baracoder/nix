@@ -1,0 +1,31 @@
+Include /Users/hfries/.colima/ssh_config
+
+SetEnv TERM=xterm-256color
+
+#ForwardX11 yes
+ForwardAgent yes
+# timeout beim verbinden
+ConnectTimeout 10
+# keepalive pakete alle 30 sek
+TCPKeepAlive yes
+ServerAliveInterval 30
+
+# server
+Host snowball
+HostName snowball.zebar.de
+Compression yes
+User root
+
+# PCs
+Host hal
+ForwardX11 yes
+Host hex
+ForwardX11 yes
+
+
+Host kube*
+User core
+Host core*
+User core
+Host minikube
+User minikube
