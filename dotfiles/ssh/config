@@ -1,5 +1,3 @@
-Include /Users/hfries/.colima/ssh_config
-
 SetEnv TERM=xterm-256color
 
 #ForwardX11 yes

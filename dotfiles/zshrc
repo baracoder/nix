@@ -17,9 +17,7 @@ alias lg='lazygit'
 alias lmap="nmap 192.168.0.0/24"
 [[ "$OSTYPE" == linux* ]] && alias open="xdg-open"
 alias psgrep='ps aux|grep -i'
-alias c='python -ic "from __future__ import division; from math import *; from random import *"'
-alias htserv='python -m SimpleHTTPServer 8000'
-alias ec='emacsclient -nc'
+alias c='python -ic "from math import *; from random import *"'
 alias kl='kubectl'
 alias kx='kubectx'
 # alias vim=hx
@@ -36,9 +34,6 @@ setopt autocd # verzeichnis wechseln ohne cd
 setopt extended_glob
 setopt completeinword # autocompletion mitten im wort
 disable -p '#' # don't treat # as pattern character
-
-RPROMPT='%{$fg[blue]%}($ZSH_KUBECTL_PROMPT)%{$reset_color%}'
-
 
 # history zeug
 HISTFILE="$HOME/.zsh.history"
