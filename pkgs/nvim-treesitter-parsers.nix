@@ -4,7 +4,7 @@
 # from source on install/update and therefore needs a C toolchain and the
 # tree-sitter CLI in nvim's environment. Installing this package instead puts
 # a ready-made parser set at /run/current-system/sw/share/nvim/site, which
-# lua/plugins/treesitter.lua in ~/.dotfiles points nvim-treesitter at via
+# dotfiles/config/nvim/lua/plugins/treesitter.lua points nvim-treesitter at via
 # `install_dir`, so nothing is ever compiled at runtime.
 #
 # The trade-off: that directory is read-only, so :TSInstall / :TSUpdate no
@@ -19,7 +19,7 @@
 
   # Defaults to all ~320 parsers. Override with a list to trade coverage for
   # disk; it must then cover everything LazyVim's `ensure_installed` resolves
-  # to for the enabled extras (see ~/.dotfiles/cfgs/config/nvim/lazyvim.json).
+  # to for the enabled extras (see dotfiles/config/nvim/lazyvim.json).
   languages ? null,
 }:
 

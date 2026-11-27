@@ -13,8 +13,10 @@ update-packages:
 switch: link
 	nh os switch .
 
-# Symlink dotfiles/ into $HOME (see scripts/link-home).
+# Symlink dotfiles/ into $HOME (see scripts/link-home), and the Elite
+# Dangerous bindings into its Proton prefix (no-op without the game).
 link:
 	./scripts/link-home
+	cd elite-bindings && ./setup-symlink
 
 .PHONY: update update-packages switch link
