@@ -541,6 +541,12 @@ in
   environment.etc."zsh/zshrc.grml".source = "${pkgs.grml-zsh-config}/etc/zsh/zshrc";
   programs.zoxide.enable = true;
 
+  # OpenSSH's agent as a user service; dotfiles/ssh/config adds keys on first
+  # use. GNOME's gcr agent would take SSH_AUTH_SOCK otherwise (and the two
+  # can't both be enabled).
+  programs.ssh.startAgent = true;
+  services.gnome.gcr-ssh-agent.enable = false;
+
   services.avahi.enable = true;
   services.avahi.nssmdns4 = true;
 

@@ -4,6 +4,8 @@ SetEnv TERM=xterm-256color
 
 #ForwardX11 yes
 ForwardAgent yes
+# load keys into the agent (programs.ssh.startAgent) on first use
+AddKeysToAgent yes
 # timeout beim verbinden
 ConnectTimeout 10
 # keepalive pakete alle 30 sek
