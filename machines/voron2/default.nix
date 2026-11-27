@@ -162,6 +162,11 @@
   # SD card: keep the journal in RAM-friendly bounds.
   services.journald.extraConfig = "SystemMaxUse=200M";
   zramSwap.enable = true;
+  # Klipper is latency sensitive (MCU "Timer too close" shutdowns); avoid
+  # schedutil frequency switching, as Klipper recommends for SBC hosts.
+  # Kernel parameter rather than powerManagement.cpuFreqGovernor, which pulls
+  # in cpupower built for the vendor kernel (uncached, slow under qemu).
+  boot.kernelParams = [ "cpufreq.default_governor=performance" ];
 
   documentation.enable = false;
 
