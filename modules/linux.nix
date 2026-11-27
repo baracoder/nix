@@ -536,6 +536,9 @@ in
     autosuggestions.enable = true;
     syntaxHighlighting.enable = true;
   };
+  # Sourced from dotfiles/zshrc, so after /etc/zshrc (autosuggestions,
+  # syntax highlighting) like the copy it replaces, which was downloaded to ~.
+  environment.etc."zsh/zshrc.grml".source = "${pkgs.grml-zsh-config}/etc/zsh/zshrc";
   programs.zoxide.enable = true;
 
   services.avahi.enable = true;
