@@ -170,6 +170,13 @@ in
   };
 
   services.logind.settings.Login.HandlePowerKey = "suspend";
+  # After a ~5% battery drop in s2idle, the EC (fw 0.10) wakes the host via
+  # the power-button GPIO to request hibernation. It only clears that request
+  # once its 1-minute tick sees the OS awake. With the default 30 s holdoff
+  # the lid-closed re-suspend always beats the tick, so it re-wakes every
+  # ~61 s until AC is plugged in. Staying up past one tick breaks the loop.
+  # Analysis: firmware-analysis/work/ec, routine 0xAA58 / 0x10B4D.
+  services.logind.settings.Login.HoldoffTimeoutSec = "75s";
 
   networking.hostName = "hal";
   networking.firewall.enable = true;
