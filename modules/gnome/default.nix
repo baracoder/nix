@@ -16,6 +16,7 @@ in
     gnome-browser-connector.enable = true;
     gnome-keyring.enable = true;
     gnome-online-accounts.enable = true;
+    gnome-remote-desktop.enable = true;
     #gnome-user-share.enable = true;
     localsearch.enable = true;
     tinysparql.enable = true;
@@ -32,10 +33,15 @@ in
     '';
   };
 
+  # for remote desktop
+  systemd.services.gnome-remote-desktop.wantedBy = [ "graphical.target" ];
+  networking.firewall.allowedTCPPorts = [ 3389 ];
+
   programs.gnome-terminal.enable = true;
   programs.gnome-disks.enable = true;
 
   environment.systemPackages = with pkgs.gnomeExtensions; [
+    allow-locked-remote-desktop
     appindicator
     astra-monitor
     auto-move-windows
