@@ -1,0 +1,233 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] gvc: shorter, live device labels
+
+Every port is listed as "<port> – <card>", and the label is fixed when
+the port first appears. Instead:
+
+- a port reporting a product (pipewire names HDMI/DP ports after the
+  connected display) is labelled with just that, e.g. "LG ULTRAWIDE";
+- a card with a single port in a direction is labelled with just the
+  card name, e.g. "INZONE Buds" rather than "Analog Output – INZONE Buds";
+- short labels are only used while unique, so identical displays or
+  headsets fall back to the full label;
+- labels are recomputed whenever a card changes or goes away, and a
+  relabelled device is re-announced so menus pick up the new name.
+---
+diff --git a/subprojects/gvc/gvc-mixer-card.c b/subprojects/gvc/gvc-mixer-card.c
+index cc66a93..b689241 100644
+--- a/subprojects/gvc/gvc-mixer-card.c
++++ b/subprojects/gvc/gvc-mixer-card.c
+@@ -367,6 +367,7 @@ free_port (GvcMixerCardPort *port)
+ {
+         g_free (port->port);
+         g_free (port->human_port);
++        g_free (port->product_name);
+         g_free (port->icon_name);
+         g_list_free (port->profiles);
+ 
+diff --git a/subprojects/gvc/gvc-mixer-card.h b/subprojects/gvc/gvc-mixer-card.h
+index 814f8d4..1b0433e 100644
+--- a/subprojects/gvc/gvc-mixer-card.h
++++ b/subprojects/gvc/gvc-mixer-card.h
+@@ -62,6 +62,7 @@ typedef struct
+ {
+         char  *port;
+         char  *human_port;
++        char  *product_name; /* device.product.name, e.g. the HDMI display */
+         char  *icon_name;
+         guint  priority;
+         gint   available;
+diff --git a/subprojects/gvc/gvc-mixer-control.c b/subprojects/gvc/gvc-mixer-control.c
+index d514618..2d6338e 100644
+--- a/subprojects/gvc/gvc-mixer-control.c
++++ b/subprojects/gvc/gvc-mixer-control.c
+@@ -1994,6 +1994,143 @@ is_card_port_an_output (GvcMixerCardPort* port)
+         return port->direction == PA_DIRECTION_OUTPUT ? TRUE : FALSE;
+ }
+ 
++static GvcMixerCardPort *
++find_card_port (GvcMixerCard *card,
++                const char   *port_name,
++                gint          direction)
++{
++        for (const GList *l = gvc_mixer_card_get_ports (card); l != NULL; l = l->next) {
++                GvcMixerCardPort *card_port = l->data;
++                if (card_port->direction == direction &&
++                    g_strcmp0 (card_port->port, port_name) == 0)
++                        return card_port;
++        }
++        return NULL;
++}
++
++/*
++ * Short label for a port's UI device, or NULL for the default
++ * "<port> – <card>": the connected product for ports that report one (an
++ * HDMI/DP display), else the card name for cards with a single port in
++ * that direction, where the port name adds nothing.
++ */
++static const char *
++short_label (GvcMixerCard     *card,
++             GvcMixerCardPort *card_port)
++{
++        guint n = 0;
++
++        if (card_port->product_name != NULL && *card_port->product_name != '\0')
++                return card_port->product_name;
++
++        for (const GList *l = gvc_mixer_card_get_ports (card); l != NULL; l = l->next) {
++                GvcMixerCardPort *p = l->data;
++                if (p->direction == card_port->direction)
++                        n++;
++        }
++
++        if (n == 1)
++                return gvc_mixer_card_get_name (card);
++
++        return NULL;
++}
++
++/*
++ * Recompute every card port's label in one direction. Short labels are only
++ * used while unique, so two identical displays or headsets keep the full
++ * label. Menus read the label when a device is added, so a changed device
++ * is re-announced.
++ */
++static void
++relabel_ui_devices (GvcMixerControl           *control,
++                    GvcMixerUIDeviceDirection  direction)
++{
++        gboolean     is_output = direction == UIDeviceOutput;
++        gint         pa_direction = is_output ? PA_DIRECTION_OUTPUT : PA_DIRECTION_INPUT;
++        GHashTable  *table = is_output ? control->priv->ui_outputs : control->priv->ui_inputs;
++        GHashTable  *counts;
++        GList       *devices, *d;
++
++        devices = g_hash_table_get_values (table);
++        counts = g_hash_table_new (g_str_hash, g_str_equal);
++
++        for (d = devices; d != NULL; d = d->next) {
++                GvcMixerCard     *card;
++                g_autofree char  *port_name = NULL;
++                GvcMixerCardPort *card_port;
++                const char       *label;
++
++                g_object_get (G_OBJECT (d->data), "card", &card, "port-name", &port_name, NULL);
++                if (card == NULL ||
++                    (card_port = find_card_port (card, port_name, pa_direction)) == NULL ||
++                    (label = short_label (card, card_port)) == NULL)
++                        continue;
++
++                g_hash_table_insert (counts, (gpointer) label,
++                                     GUINT_TO_POINTER (GPOINTER_TO_UINT (g_hash_table_lookup (counts, label)) + 1));
++        }
++
++        for (d = devices; d != NULL; d = d->next) {
++                GvcMixerUIDevice *device = d->data;
++                GvcMixerCard     *card;
++                g_autofree char  *port_name = NULL;
++                g_autofree char  *old_description = NULL;
++                g_autofree char  *old_origin = NULL;
++                gboolean          available;
++                GvcMixerCardPort *card_port;
++                const char       *label, *description, *origin;
++                guint             id;
++                GvcMixerStream   *stream;
++
++                g_object_get (G_OBJECT (device),
++                              "card", &card,
++                              "port-name", &port_name,
++                              "description", &old_description,
++                              "origin", &old_origin,
++                              "port-available", &available,
++                              NULL);
++                if (card == NULL ||
++                    (card_port = find_card_port (card, port_name, pa_direction)) == NULL)
++                        continue;
++
++                label = short_label (card, card_port);
++                if (label != NULL &&
++                    GPOINTER_TO_UINT (g_hash_table_lookup (counts, label)) > 1)
++                        label = NULL;
++
++                description = label ? label : card_port->human_port;
++                origin = label ? NULL : gvc_mixer_card_get_name (card);
++
++                if (g_strcmp0 (description, old_description) == 0 &&
++                    g_strcmp0 (origin, old_origin) == 0)
++                        continue;
++
++                g_object_set (G_OBJECT (device),
++                              "description", description,
++                              "origin", origin,
++                              NULL);
++
++                if (!available)
++                        continue;
++
++                id = gvc_mixer_ui_device_get_id (device);
++                g_signal_emit (G_OBJECT (control),
++                               signals[is_output ? OUTPUT_REMOVED : INPUT_REMOVED], 0, id);
++                g_signal_emit (G_OBJECT (control),
++                               signals[is_output ? OUTPUT_ADDED : INPUT_ADDED], 0, id);
++
++                stream = is_output ? gvc_mixer_control_get_default_sink (control)
++                                   : gvc_mixer_control_get_default_source (control);
++                if (stream != NULL &&
++                    gvc_mixer_control_lookup_device_from_stream (control, stream) == device)
++                        g_signal_emit (G_OBJECT (control),
++                                       signals[is_output ? ACTIVE_OUTPUT_UPDATE : ACTIVE_INPUT_UPDATE], 0, id);
++        }
++
++        g_hash_table_destroy (counts);
++        g_list_free (devices);
++}
++
+ /*
+  * This method will create a ui device for the given port.
+  */
+@@ -2085,6 +2222,17 @@ update_ui_device_on_port_changed (GvcMixerControl   *control,
+ 
+                         gvc_mixer_ui_device_set_profiles (device, card_port->profiles);
+ 
++                        /* Labels are refreshed by relabel_ui_devices(). */
++                        if (g_strcmp0 (card_port->human_port, new_port_info->description) != 0) {
++                                g_free (card_port->human_port);
++                                card_port->human_port = g_strdup (new_port_info->description);
++                        }
++                        if (g_strcmp0 (card_port->product_name,
++                                       pa_proplist_gets (new_port_info->proplist, PA_PROP_DEVICE_PRODUCT_NAME)) != 0) {
++                                g_free (card_port->product_name);
++                                card_port->product_name = g_strdup (pa_proplist_gets (new_port_info->proplist, PA_PROP_DEVICE_PRODUCT_NAME));
++                        }
++
+                         if (is_available != was_available) {
+                                 g_object_set (G_OBJECT (device),
+                                               "port-available", is_available, NULL);
+@@ -2698,6 +2846,7 @@ update_card (GvcMixerControl      *control,
+                         card_port->available = port->available;
+                         card_port->direction = port->direction;
+                         card_port->icon_name = g_strdup (pa_proplist_gets (port->proplist, "device.icon_name"));
++                        card_port->product_name = g_strdup (pa_proplist_gets (port->proplist, PA_PROP_DEVICE_PRODUCT_NAME));
+                         card_port->profiles = determine_profiles_for_port (port, profile_list);
+ 
+                         gvc_mixer_card_add_port (card, card_port);
+@@ -2705,6 +2854,9 @@ update_card (GvcMixerControl      *control,
+                 }
+         }
+ 
++        relabel_ui_devices (control, UIDeviceOutput);
++        relabel_ui_devices (control, UIDeviceInput);
++
+ #ifdef HAVE_ALSA
+         check_audio_device_selection_needed (control, info);
+ #endif /* HAVE_ALSA */
+@@ -3200,6 +3352,9 @@ remove_card (GvcMixerControl *control,
+         g_hash_table_remove (control->priv->cards,
+                              GUINT_TO_POINTER (index));
+ 
++        relabel_ui_devices (control, UIDeviceOutput);
++        relabel_ui_devices (control, UIDeviceInput);
++
+         g_signal_emit (G_OBJECT (control),
+                        signals[CARD_REMOVED],
+                        0,

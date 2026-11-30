@@ -24,13 +24,14 @@ final: prev:
   # overview grabs focus when its hide animation ends, on top of the dialog.
   # Regression from 51.rc; drop once gnome-shell!4539 is merged and shipped.
   #
-  # libgvc reads a port's description only when the port first appears, so
-  # HDMI/DP outputs (named after the connected display by our pipewire patch,
-  # see modules/linux.nix) keep a stale name when the display changes.
+  # Shorter audio device labels: HDMI/DP outputs show just the connected
+  # display (named by our pipewire patch, see modules/linux.nix), single-port
+  # cards just the card name. libgvc also fixed a label when the port first
+  # appeared, so a swapped display kept the old name.
   gnome-shell = prev.gnome-shell.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [
       ./patches/gnome-shell-gvc-null-active-profile.patch
-      ./patches/gnome-shell-gvc-port-description-update.patch
+      ./patches/gnome-shell-gvc-device-labels.patch
       ./patches/gnome-shell-overview-focus-mr4539.patch
     ]
     ++ prev.lib.optionals (prev.lib.versionOlder old.version "51.1") [
