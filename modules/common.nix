@@ -49,6 +49,8 @@
     vimAlias = true;
   };
 
+  programs.tack.enable = true;
+
   environment.systemPackages = with pkgs; [
     my-vim
     # Pre-built tree-sitter parsers for neovim, so LazyVim's nvim-treesitter
