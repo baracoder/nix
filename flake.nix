@@ -21,6 +21,11 @@
   #   url = "https://github.com/NixOS/nixpkgs/pull/<PR_NUMBER>.diff";
   #   flake = false;
   # };
+  inputs.nixpkgs-patch-rider = {
+    url = "https://patch-diff.githubusercontent.com/raw/NixOS/nixpkgs/pull/593357.diff";
+    flake = false;
+
+  };
 
   outputs =
     {

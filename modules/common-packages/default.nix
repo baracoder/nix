@@ -41,7 +41,7 @@
     imagemagick
     dbeaver-bin
     # jetbrains.datagrip
-    (broken jetbrains.rider "CVEs")
+    jetbrains.rider
     python3Packages.jedi-language-server
     jq
     k9s
