@@ -222,6 +222,18 @@
         "type": "github"
       }
     },
+    "nixpkgs-patch-rider": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-BYShM0ghOjoU6NslR6PPY7bXcy77LF+GixeL24Ix+7I=",
+        "type": "file",
+        "url": "https://patch-diff.githubusercontent.com/raw/NixOS/nixpkgs/pull/593357.diff"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://patch-diff.githubusercontent.com/raw/NixOS/nixpkgs/pull/593357.diff"
+      }
+    },
     "nixpkgs-patcher": {
       "locked": {
         "lastModified": 1793529490,
@@ -290,6 +302,7 @@
         "nixos-raspberrypi": "nixos-raspberrypi",
         "nixpkgs": "nixpkgs_4",
         "nixpkgs-kernel-pin": "nixpkgs-kernel-pin",
+        "nixpkgs-patch-rider": "nixpkgs-patch-rider",
         "nixpkgs-patcher": "nixpkgs-patcher"
       }
     },
